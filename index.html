@@ -1,177 +1,834 @@
-<!doctype html>
-<html lang="hu">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Közösségi Blog</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advent Calendar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+
   <style>
-    body { font-family: Arial, sans-serif; max-width: 800px; margin: 2rem auto; padding: 1rem; }
-    input, textarea, button { width: 100%; padding: .5rem; margin: .3rem 0; box-sizing: border-box; }
-    button { cursor: pointer; }
-    .post { border-bottom: 1px solid #ccc; padding-bottom: .5rem; margin-bottom: .8rem; }
-    .meta { color: gray; font-size: .9rem; }
-    #authPanel, #postPanel, #username { display: none; }
-    #loginBtnTop { margin-bottom: 1rem; }
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: radial-gradient(circle at 50% 20%, #fff7f2 0%, #faede8 45%, #f2ded9 100%);
+      color: #4a342c;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .font-handwriting {
+      font-family: 'Caveat', cursive;
+    }
+
+    .font-serif-festive {
+      font-family: 'Playfair Display', serif;
+    }
+
+    /* Fairy lights wire and bulbs */
+    .fairy-lights {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 24px;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .bulb {
+      position: absolute;
+      width: 10px;
+      height: 14px;
+      border-radius: 50% 50% 35% 35%;
+      top: 4px;
+      animation: twinkle 1.8s infinite alternate ease-in-out;
+    }
+
+    @keyframes twinkle {
+      0% { opacity: 0.35; filter: drop-shadow(0 0 2px currentColor); transform: scale(0.9); }
+      100% { opacity: 1; filter: drop-shadow(0 0 8px currentColor); transform: scale(1.1); }
+    }
+
+    /* 3D door perspective */
+    .door-scene {
+      perspective: 900px;
+    }
+
+    .door-card {
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .door-opened {
+      transform: rotateY(-130deg);
+    }
+
+    /* Locked door shake animation */
+    @keyframes lockWiggle {
+      0%, 100% { transform: translateX(0) rotate(0deg); }
+      20% { transform: translateX(-6px) rotate(-3deg); }
+      40% { transform: translateX(6px) rotate(3deg); }
+      60% { transform: translateX(-4px) rotate(-1.5deg); }
+      80% { transform: translateX(4px) rotate(1.5deg); }
+    }
+
+    .shake-locked {
+      animation: lockWiggle 0.5s ease-in-out;
+    }
+
+    /* Polaroid photo styling */
+    .polaroid-frame {
+      background: #ffffff;
+      padding: 10px 10px 18px 10px;
+      box-shadow: 0 8px 20px -3px rgba(0,0,0,0.15), 0 3px 6px -2px rgba(0,0,0,0.1);
+      transform: rotate(-1.5deg);
+      transition: transform 0.3s ease;
+    }
+    .polaroid-frame:hover {
+      transform: rotate(0deg) scale(1.02);
+    }
+
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    /* Cozy drop shadows */
+    .cozy-shadow {
+      box-shadow: 0 10px 25px -5px rgba(184, 120, 108, 0.22), 0 8px 10px -6px rgba(184, 120, 108, 0.15);
+    }
+
+    .cozy-shadow-inset {
+      box-shadow: inset 0 3px 8px rgba(0,0,0,0.06);
+    }
+
+    /* Custom scrollbar for surprise modal */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #e2b9b1;
+      border-radius: 10px;
+    }
   </style>
 </head>
-<body>
-  <h1>Közösségi Blog</h1>
+<body class="relative flex flex-col justify-between selection:bg-rose-200 selection:text-rose-900">
 
-  <!-- Bejelentkezés / Bezárás gomb -->
-  <button id="loginBtnTop">Bejelentkezés</button>
+  <!-- Interactive Falling Snow Background Canvas -->
+  <canvas id="snowCanvas" class="fixed inset-0 pointer-events-none z-10"></canvas>
 
-  <!-- Bejelentkező / Regisztráló panel -->
-  <div id="authPanel">
-    <input id="email" type="email" placeholder="Email" />
-    <input id="password" type="password" placeholder="Jelszó" />
-    <input id="username" placeholder="Felhasználónév" />
-    <button id="registerBtn">Regisztráció</button>
-    <button id="loginBtn">Bejelentkezés</button>
+  <!-- Twinkling Fairy Light Garland -->
+  <div class="fairy-lights" id="fairyLights"></div>
+
+  <!-- Main Content Wrapper -->
+  <div class="relative z-20 max-w-6xl mx-auto px-4 py-8 sm:py-12 flex-1 w-full">
+
+    <!-- Header Section -->
+    <header class="text-center mb-10 max-w-2xl mx-auto">
+
+      <h1 class="font-serif-festive text-4xl sm:text-5xl md:text-6xl font-bold text-rose-950 tracking-tight leading-tight">
+        Advent Calendar
+      </h1>
+      
+      <p class="font-handwriting text-2xl sm:text-3xl text-rose-700 mt-2 font-semibold">
+        Babygirl edition
+      </p>
+    </header>
+
+    <!-- 24-Days Advent Calendar Grid -->
+    <main class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5 sm:gap-4 md:gap-5" id="adventGrid">
+      <!-- Generated dynamically by JS -->
+    </main>
+
   </div>
 
-  <!-- Kijelentkezés gomb (külön, csak bejelentkezett felhasználóknak) -->
-  <button id="logoutBtn" style="display:none; margin-top:1rem;"></button>
+  <!-- ============================================== -->
+  <!-- SURPRISE MODAL (Reveals the day's gift)         -->
+  <!-- ============================================== -->
+  <div id="surpriseModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-rose-950/40 backdrop-blur-sm opacity-0 pointer-events-none transition-all duration-300">
+    <div id="surpriseCard" class="relative w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 cozy-shadow border-4 border-rose-100 text-center transform scale-95 transition-all duration-300 max-h-[90vh] overflow-y-auto custom-scroll">
+      
+      <!-- Close button -->
+      <button onclick="closeSurpriseModal()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition text-lg font-bold">
+        ✕
+      </button>
 
-  <!-- Posztoló panel (csak bejelentkezett felhasználóknak) -->
-  <div id="postPanel">
-    <textarea id="message" rows="4" placeholder="Írj egy bejegyzést..."></textarea>
-    <button id="postBtn">Küldés</button>
+      <!-- Day Badge -->
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold uppercase tracking-wider mb-2">
+        <span id="modalDayIcon">🎁</span>
+        <span id="modalDayBadge">Day 1</span>
+      </div>
+
+      <!-- Surprise Title -->
+      <h3 id="modalTitle" class="font-serif-festive text-2xl sm:text-3xl font-bold text-rose-950 mb-3">
+        Long Distance Date
+      </h3>
+
+      <!-- Polaroid-Style Photo or Cute Emoji Graphic -->
+      <div id="modalImageContainer" class="my-3 mx-auto w-full flex items-center justify-center">
+        <div id="modalPolaroidWrap" class="polaroid-frame rounded-lg border border-stone-200 hidden max-w-xs w-full">
+          <div class="w-full aspect-[4/3] bg-rose-50 overflow-hidden rounded">
+            <img id="modalImage" src="" alt="Daily Surprise" class="w-full h-full object-cover">
+          </div>
+          <p id="polaroidCaption" class="font-handwriting text-lg text-stone-700 mt-2 text-center font-bold">Us across the miles ✨</p>
+        </div>
+
+        <div id="modalEmojiGraphic" class="w-full py-7 rounded-2xl bg-rose-50 border border-rose-100 text-6xl select-none flex items-center justify-center">
+          🧸
+        </div>
+      </div>
+
+      <!-- Surprise Message -->
+      <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/60 my-4 text-stone-800 text-sm sm:text-base leading-relaxed text-left font-normal" id="modalMessage">
+        Here is your sweet surprise for today!
+      </div>
+
+      <!-- Sweet Voucher / Action Stamp -->
+      <a id="modalVoucherStamp"
+        href="#"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-block py-1.5 px-4 rounded-xl border border-dashed border-rose-300 bg-rose-50 text-rose-700 text-xs font-bold tracking-wide uppercase my-1 transition">
+        🎟️ Valid Anytime Across All Timezones
+      </a>
+
+      <!-- Modal Footer actions -->
+      <div class="mt-6 flex items-center justify-center gap-3">
+        <button onclick="closeSurpriseModal()" class="px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition">
+          Save Voucher
+        </button>
+      </div>
+
+    </div>
   </div>
 
-  <!-- Blog bejegyzések -->
-  <h3>Bejegyzések</h3>
-  <div id="posts"></div>
+  <!-- ============================================== -->
+  <!-- STRICT "LOCKED / WAIT FOR DATE" MODAL           -->
+  <!-- ============================================== -->
+  <div id="strictLockModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-rose-950/40 backdrop-blur-sm opacity-0 pointer-events-none transition-all duration-300">
+    <div class="relative w-full max-w-sm bg-white rounded-3xl p-6 sm:p-7 cozy-shadow border-4 border-rose-100 text-center transform scale-95 transition-all">
+      <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-rose-50 flex items-center justify-center text-3xl shadow-inner border border-rose-100">
+        🔒
+      </div>
+      <h3 class="font-serif-festive text-2xl font-bold text-rose-950 mb-1">Patience Babygirl!</h3>
+      <p class="font-handwriting text-xl text-rose-600 mb-3 font-semibold">This door is still closed</p>
+      
+      <p class="text-sm text-stone-600 mb-6 leading-relaxed" id="strictLockText">
+        This door is locked tight until <strong>December X</strong>. Each day holds its own little moment just for you!
+      </p>
 
-  <!-- Firebase CDN -->
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+      <button onclick="closeStrictLockModal()" class="w-full py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition">
+        I'll be a good girl and wait
+      </button>
+    </div>
+  </div>
 
+  <!-- JAVASCRIPT LOGIC & AUDIO SYNTHESIZER -->
   <script>
-    // 🔴 Ide másold a saját Firebase configodat
-    const firebaseConfig = {
-      apiKey: "AIzaSyC5PGp0CIL-NGzv0bh3EEfdr4JjHjBp4FE",
-      authDomain: "szucsbalinthu.firebaseapp.com",
-      projectId: "szucsbalinthu",
-      storageBucket: "szucsbalinthu.appspot.com",
-      messagingSenderId: "226319656079",
-      appId: "1:226319656079:web:d86b6062d0fd4b6499bcfa",
-      measurementId: "G-F5GPHLJS9Y"
-    };
-
-    firebase.initializeApp(firebaseConfig);
-    const auth = firebase.auth();
-    const db = firebase.firestore();
-
-    // HTML elemek
-    const loginBtnTop = document.getElementById('loginBtnTop');
-    const authPanel = document.getElementById('authPanel');
-    const username = document.getElementById('username');
-    const email = document.getElementById('email');
-    const password = document.getElementById('password');
-    const registerBtn = document.getElementById('registerBtn');
-    const loginBtn = document.getElementById('loginBtn');
-    const logoutBtn = document.getElementById('logoutBtn');
-    const postPanel = document.getElementById('postPanel');
-    const message = document.getElementById('message');
-    const postBtn = document.getElementById('postBtn');
-    const postsDiv = document.getElementById('posts');
-
-    // Bejelentkezés gomb a tetején: nyit / zár panel
-    loginBtnTop.onclick = () => {
-      if (authPanel.style.display === 'none' || authPanel.style.display === '') {
-        authPanel.style.display = 'block';
-        loginBtnTop.textContent = 'Bezárás';
-      } else {
-        authPanel.style.display = 'none';
-        loginBtnTop.textContent = 'Bejelentkezés';
-        username.style.display = 'none'; // rejtsd el a felhasználónév mezőt
+    // ==========================================
+    // 24 DAYS LDR (LONG-DISTANCE) SURPRISES DATA
+    // ==========================================
+    const DEFAULT_SURPRISES = [
+      {
+        day: 1,
+        title: "Spotify playlist",
+        message: "Happy december babygirl! I've made this playlist for you to listen to during december. I've added my favourite festive songs, feel free to add yours.",
+        emoji: "🎵",
+        voucher: "🎟️ Get your spotify playlist here",
+        url: "https://open.spotify.com/playlist/YOUR_PLAYLIST_ID",
+        image: ""
+      },
+      {
+        day: 2,
+        title: "Voice Note Love Letter",
+        message: "Check your messages! I recorded a special voice note talking about one of my favorite memories of us when we were together in person, so you can listen before falling asleep.",
+        emoji: "🎙️",
+        voucher: "🎟️ Audio Keepsake • Listen Anytime You Miss My Voice",
+        image: ""
+      },
+      {
+        day: 3,
+        title: "You Control My Outfit & Breakfast",
+        message: "Today you have total remote control! Video call me in the morning and choose exactly what I wear and what I have to cook for breakfast today.",
+        emoji: "👗",
+        voucher: "🎟️ 100% Remote Control Pass • Zero Arguments",
+        image: ""
+      },
+      {
+        day: 4,
+        title: "Curated Morning Commute Playlist",
+        message: "I put together a private playlist of songs that remind me of you, our road trips, and the moments we hold hands. Put on your headphones and think of me today.",
+        emoji: "🎧",
+        voucher: "🎟️ Lifetime Frequency of Our Favorite Tunes",
+        image: ""
+      },
+      {
+        day: 5,
+        title: "Mulitplayer Game Night",
+        message: "Tonight we play together! Go ahead and choose a game you want to play, we can play the usuals or try something new. Overcooked, Roblox, Escapist 2, whatever you like.",
+        emoji: "🍜",
+        voucher: "🎟️ ",
+        image: ""
+      },
+      {
+        day: 6,
+        title: "Open When You Miss Me Most Ticket",
+        message: "Redeemable anytime—day or night, no matter the timezone difference. Hand me this digital coupon and I'll drop everything for an immediate FaceTime call.",
+        emoji: "💌",
+        voucher: "🎟️ Priority Emergency Call • Valid 24/7/365",
+        image: ""
+      },
+      {
+        day: 7,
+        title: "Virtual Cafe Study / Work Date",
+        message: "Let's set up our laptops on video with warm tea/coffee, soft jazz playing, and work quietly together just like we're sitting at a cozy corner table in a bakery.",
+        emoji: "☕",
+        voucher: "🎟️ Virtual Table For Two Reserved",
+        image: ""
+      },
+      {
+        day: 8,
+        title: "Co-Op Multiplayer Game Night",
+        message: "Tonight we're teaming up! Whether it's Overcooked, It Takes Two, Roblox, or an online puzzle escape room, we're playing together until we laugh till our stomachs hurt.",
+        emoji: "🎮",
+        voucher: "🎟️ Co-Op Champion Pass • Unlimited Continues",
+        image: ""
+      },
+      {
+        day: 9,
+        title: "Late Night Stargazing Under the Same Sky",
+        message: "Step outside tonight while we're on the phone. We might be in different places, but we are looking up at the exact same moon and stars right now.",
+        emoji: "🌌",
+        voucher: "🎟️ Shared Sky Wish • One Step Closer to You",
+        image: ""
+      },
+      {
+        day: 10,
+        title: "Care Package Tracking Clue!",
+        message: "There's a secret physical package traveling across the map right now towards your doorstep. Today's clue: it's soft, smells sweet, and has a handwritten letter inside!",
+        emoji: "📦",
+        voucher: "🎟️ Official Snail Mail Hug Certificate",
+        image: ""
+      },
+      {
+        day: 11,
+        title: "Bedtime Story & ASMR Reading",
+        message: "Tuck yourself in warm tonight. I'm going to read you a chapter of a book or tell you a cozy story over the phone until you gently drift off to sleep.",
+        emoji: "📖",
+        voucher: "🎟️ Sweet Dreams Pass • Guaranteed Fast Asleep",
+        image: ""
+      },
+      {
+        day: 12,
+        title: "Reunion Airport Countdown Voucher",
+        message: "Halfway through December! Every single day brings us closer to hearing 'Now arriving' at the airport gate and wrapping my arms around you without ever wanting to let go.",
+        emoji: "✈️",
+        voucher: "🎟️ Guaranteed Longest Airport Hug in History",
+        image: ""
+      },
+      {
+        day: 13,
+        title: "5 Things I Miss About You Most",
+        message: "1. The warmth of your hand in mine\n2. The way you look at me over dinner\n3. Stealing hugs from behind\n4. Your real, unfiltered laugh in person\n5. Just existing in the same room with you.",
+        emoji: "🥺",
+        voucher: "🎟️ Irreplaceable You Certificate",
+        image: ""
+      },
+      {
+        day: 14,
+        title: "Virtual Museum & Street View Tour",
+        message: "Grab your drink! Tonight we're exploring Paris, Tokyo, or an interactive art museum together using Google Earth and virtual tours on screenshare.",
+        emoji: "🗼",
+        voucher: "🎟️ Virtual World Explorer Pass For Two",
+        image: ""
+      },
+      {
+        day: 15,
+        title: "A Big Virtual Hug Recharging Station",
+        message: "Close your eyes right now for 30 seconds. Imagine me wrapping my arms around your shoulders, resting my chin on your head, and squeezing tight. You are loved so deeply.",
+        emoji: "🫂",
+        voucher: "🎟️ Instant 100% Love Battery Refill",
+        image: ""
+      },
+      {
+        day: 16,
+        title: "Online Holiday Shopping Spree Clue",
+        message: "You get to pick one small item online right now that you've had sitting in your wishlist cart, and I'll purchase it for you as a Christmas surprise!",
+        emoji: "🛍️",
+        voucher: "🎟️ Wishlist Fulfill Token",
+        image: ""
+      },
+      {
+        day: 17,
+        title: "Two Kitchens, One Recipe Cook-Off",
+        message: "We're cooking the exact same meal simultaneously over FaceTime! Let's see who plates it prettier and who takes the first taste on camera.",
+        emoji: "🍝",
+        voucher: "🎟️ Long Distance Master Chef Challenge",
+        image: ""
+      },
+      {
+        day: 18,
+        title: "Photo Album Memory Walk",
+        message: "Tonight we're screensharing our camera rolls from our very first photos together until today. I still get butterflies looking back at our trips.",
+        emoji: "📷",
+        voucher: "🎟️ Memory Lane Pass • Infinite Butterflies",
+        image: ""
+      },
+      {
+        day: 19,
+        title: "Sweet Post-It Digital Notes",
+        message: "If I could, I'd hide 50 sticky notes all over your mirror, desk, and kitchen cabinets today saying how proud I am of you. Consider this your digital reminder!",
+        emoji: "📝",
+        voucher: "🎟️ Proud Of You Multiplier x1000",
+        image: ""
+      },
+      {
+        day: 20,
+        title: "Virtual Candlelit Date Night",
+        message: "Dress up nice tonight! Light a candle on your desk, I'll light one on mine. We're turning on cozy jazz and having a proper romantic candlelit dinner together.",
+        emoji: "🕯️",
+        voucher: "🎟️ Fine Dining Across All Timezones",
+        image: ""
+      },
+      {
+        day: 21,
+        title: "Reunion Bucket List Planning",
+        message: "Tonight we're opening a shared note and listing every single restaurant, street, park, and cozy spot we're visiting the moment we're back in the same city.",
+        emoji: "🗺️",
+        voucher: "🎟️ Next Trip Blueprint • Boundless Excitement",
+        image: ""
+      },
+      {
+        day: 22,
+        title: "Comfort Food & Heart-to-Heart",
+        message: "Sometimes long distance is tough and we just miss each other. Tonight is for curling up under the blankets, talking freely about everything, and knowing I'm always by your side.",
+        emoji: "🤍",
+        voucher: "🎟️ Safe Space & Listening Ear Anytime",
+        image: ""
+      },
+      {
+        day: 23,
+        title: "Christmas Eve Eve Pajama Party",
+        message: "Only one more day until Christmas Eve! Put on your favorite festive pajamas, pour warm cocoa, and let's spend the whole evening talking until midnight.",
+        emoji: "🎄",
+        voucher: "🎟️ Coziest Pajama Call of the Year",
+        image: ""
+      },
+      {
+        day: 24,
+        title: "Merry Christmas, My Entire World!",
+        message: "Merry Christmas, my favorite person in the whole universe! Distance means so little when someone means so much. You are the greatest gift in my life, and I cannot wait until we never have to say goodbye at airports again. I love you endlessly!",
+        emoji: "🎁",
+        voucher: "🎟️ Forever & Always • Infinite Love Beyond Distance ❤️",
+        image: ""
       }
-    };
+    ];
 
-    // Regisztráció gomb: felhasználónév mező előjön
-    registerBtn.onclick = () => {
-      username.style.display = 'block';
-    };
+    // State management
+    let surprises = [];
+    let openedDays = new Set();
+    let audioEnabled = true;
+    let creatorBypassMode = false; // Set to true only in creator setup mode
+    let currentlyEditingDay = 1;
 
-    // Regisztráció felhasználónévvel
-    registerBtn.onclick = async () => {
-      if (username.style.display === 'none') {
-        username.style.display = 'block';
+    // Load from LocalStorage or initialize
+    function initData() {
+      const savedSurprises = localStorage.getItem('advent_surprises_data');
+      if (savedSurprises) {
+        try {
+          surprises = JSON.parse(savedSurprises);
+        } catch (e) {
+          surprises = [...DEFAULT_SURPRISES];
+        }
+      } else {
+        surprises = [...DEFAULT_SURPRISES];
+      }
+
+      const savedOpened = localStorage.getItem('advent_opened_days');
+      if (savedOpened) {
+        try {
+          openedDays = new Set(JSON.parse(savedOpened));
+        } catch (e) {
+          openedDays = new Set();
+        }
+      }
+
+      renderGrid();
+    }
+
+    function saveSurprisesToStorage() {
+      localStorage.setItem('advent_surprises_data', JSON.stringify(surprises));
+    }
+
+    function saveOpenedDaysToStorage() {
+      localStorage.setItem('advent_opened_days', JSON.stringify(Array.from(openedDays)));
+    }
+
+    // Check if day is currently unlocked according to real December calendar
+    function isDayUnlocked(dayNumber) {
+      if (creatorBypassMode) return true; // Creator preview mode
+
+      const today = new Date();
+      const currentMonth = today.getMonth(); // 11 = December
+      const currentDate = today.getDate();
+
+      // STRICT LOCK: Must be December, and currentDate must be >= dayNumber
+      if (currentMonth === 11 && currentDate >= dayNumber) {
+        return true;
+      }
+      return false;
+    }
+
+    // ==========================================
+    // RENDER 24 DOORS
+    // ==========================================
+    function renderGrid() {
+      const grid = document.getElementById('adventGrid');
+      grid.innerHTML = '';
+
+      const doorStyles = [
+        { bg: 'bg-[#c94343]', border: 'border-[#a83030]', text: 'text-amber-100', ribbon: 'bg-amber-300' },
+        { bg: 'bg-[#2b684a]', border: 'border-[#1e4d36]', text: 'text-emerald-100', ribbon: 'bg-rose-400' },
+        { bg: 'bg-[#d8823f]', border: 'border-[#b86927]', text: 'text-amber-50', ribbon: 'bg-white' },
+        { bg: 'bg-[#a83248]', border: 'border-[#822134]', text: 'text-rose-100', ribbon: 'bg-emerald-300' },
+        { bg: 'bg-[#3b727c]', border: 'border-[#29565f]', text: 'text-cyan-100', ribbon: 'bg-amber-200' },
+        { bg: 'bg-[#8c3d64]', border: 'border-[#6c2a4b]', text: 'text-pink-100', ribbon: 'bg-amber-100' },
+      ];
+
+      surprises.forEach((item, index) => {
+        const isOpened = openedDays.has(item.day);
+        const unlocked = isDayUnlocked(item.day);
+        const style = doorStyles[index % doorStyles.length];
+        
+        const doorWrap = document.createElement('div');
+        doorWrap.className = 'door-scene relative w-full aspect-square rounded-2xl group';
+
+        doorWrap.innerHTML = `
+          <!-- Door Interior (Behind the Door) -->
+          <div class="absolute inset-0 bg-white/95 rounded-2xl cozy-shadow-inset border-2 border-rose-200 flex flex-col items-center justify-center p-3 text-center cursor-pointer overflow-hidden transition-all duration-300 hover:scale-[1.02]"
+               onclick="openDayModal(${item.day})">
+            <span class="text-3xl sm:text-4xl mb-1 transform group-hover:scale-110 transition-transform">${item.emoji}</span>
+            <span class="text-[11px] sm:text-xs font-bold text-rose-900 line-clamp-2 px-1 leading-tight">${item.title}</span>
+            <span class="text-[10px] text-rose-500 font-semibold mt-1">Open note ✨</span>
+          </div>
+
+          <!-- The Flippable Front Door Panel -->
+          <div id="door-panel-${item.day}" 
+               onclick="handleDoorClick(${item.day})"
+               class="door-card absolute inset-0 ${style.bg} ${style.border} border-2 rounded-2xl cozy-shadow flex flex-col items-center justify-between p-3 cursor-pointer select-none origin-left ${isOpened ? 'door-opened pointer-events-none' : ''}">
+            
+            <!-- Little header tag -->
+            <div class="w-full flex items-center justify-between text-xs opacity-80">
+              <span class="text-[10px] uppercase tracking-wider font-bold ${style.text}">DEC</span>
+              <span class="text-xs">${unlocked ? '✨' : '🔒'}</span>
+            </div>
+
+            <!-- Big Festive Number -->
+            <div class="relative my-auto flex flex-col items-center justify-center">
+              <span class="font-serif-festive text-3xl sm:text-4xl md:text-5xl font-extrabold ${style.text} tracking-tight drop-shadow-sm">
+                ${item.day}
+              </span>
+              <span class="text-[10px] sm:text-xs uppercase font-bold tracking-widest text-white/70 mt-0.5">Day</span>
+            </div>
+
+            <!-- Door bottom decor -->
+            <div class="w-full flex justify-center items-center">
+              <div class="h-1 w-10 ${style.ribbon} rounded-full opacity-70"></div>
+            </div>
+          </div>
+        `;
+
+        grid.appendChild(doorWrap);
+      });
+    }
+
+    // ==========================================
+    // INTERACTION LOGIC & STRICT LOCKING
+    // ==========================================
+    function handleDoorClick(day) {
+      // Check strict calendar lock
+      if (!isDayUnlocked(day)) {
+        // Trigger cute wiggle animation on locked door
+        const panel = document.getElementById(`door-panel-${day}`);
+        if (panel) {
+          panel.classList.add('shake-locked');
+          setTimeout(() => panel.classList.remove('shake-locked'), 500);
+        }
+
+        // Show cute strict locked modal
+        document.getElementById('strictLockText').innerHTML = `
+          Come back on the <strong>${day}th of December</strong>!<br>
+          <span class="text-xs text-rose-500 font-medium mt-1 inline-block">No peaking until then</span>
+        `;
+        openStrictLockModal();
         return;
       }
-      const uname = username.value.trim();
-      if (!uname) return alert("Adj meg egy felhasználónevet!");
-      try {
-        await auth.createUserWithEmailAndPassword(email.value, password.value);
-        await auth.currentUser.updateProfile({ displayName: uname });
-        alert("✅ Sikeres regisztráció!");
-        username.value = email.value = password.value = '';
-      } catch (err) {
-        alert("Hiba: " + err.message);
+
+      executeOpenDoor(day);
+    }
+
+    function executeOpenDoor(day) {
+      openedDays.add(day);
+      saveOpenedDaysToStorage();
+
+      playHolidayChime();
+      triggerConfetti();
+
+      const panel = document.getElementById(`door-panel-${day}`);
+      if (panel) {
+        panel.classList.add('door-opened');
       }
-    };
 
-    // Bejelentkezés
-    loginBtn.onclick = async () => {
-      try {
-        await auth.signInWithEmailAndPassword(email.value, password.value);
-        email.value = password.value = '';
-      } catch (err) {
-        alert("Hiba: " + err.message);
-      }
-    };
+      setTimeout(() => {
+        openDayModal(day);
+      }, 350);
+    }
 
-    // Kijelentkezés
-    logoutBtn.onclick = () => auth.signOut();
+    function openDayModal(day) {
+      const data = surprises.find(s => s.day === day);
+      if (!data) return;
 
-    // Auth állapot figyelése
-    auth.onAuthStateChanged(user => {
-      if (user) {
-        postPanel.style.display = 'block'; // posztoló mező
-        logoutBtn.style.display = 'inline-block'; // kijelentkezés gomb látszik
-        logoutBtn.textContent = "Kijelentkezés (" + (user.displayName || user.email) + ")";
-        loginBtnTop.style.display = 'none'; // Bejelentkezés gomb elrejtve
-        authPanel.style.display = 'none'; // panel alapból rejtve
+      currentlyEditingDay = day;
+
+      document.getElementById('modalDayBadge').textContent = `Day ${data.day}`;
+      document.getElementById('modalTitle').textContent = data.title;
+      document.getElementById('modalMessage').innerHTML = data.message.replace(/\n/g, '<br>');
+      document.getElementById('modalEmojiGraphic').textContent = data.emoji || '🎁';
+      document.getElementById('modalVoucherStamp').textContent = data.voucher || '🎟️ Valid Across All Miles';
+
+      // Polaroid photo setup
+      const polaroidWrap = document.getElementById('modalPolaroidWrap');
+      const imgElem = document.getElementById('modalImage');
+      const emojiContainer = document.getElementById('modalEmojiGraphic');
+      
+      if (data.image && data.image.trim() !== '') {
+        imgElem.src = data.image;
+        polaroidWrap.classList.remove('hidden');
+        emojiContainer.classList.add('hidden');
       } else {
-        postPanel.style.display = 'none'; // posztoló eltűnik
-        logoutBtn.style.display = 'none'; // kijelentkezés gomb eltűnik
-        loginBtnTop.style.display = 'inline-block'; // Bejelentkezés gomb látszik
-        authPanel.style.display = 'none'; // panel rejtve
-        username.style.display = 'none'; // felhasználónév rejtve
+        imgElem.src = '';
+        polaroidWrap.classList.add('hidden');
+        emojiContainer.classList.remove('hidden');
       }
-    });
 
-    // Posztolás
-    postBtn.onclick = async () => {
-      const text = message.value.trim();
-      if (!text) return;
-      if (!auth.currentUser) return alert("❌ Csak bejelentkezett felhasználók írhatnak!");
+      const modal = document.getElementById('surpriseModal');
+      const card = document.getElementById('surpriseCard');
+      modal.classList.remove('opacity-0', 'pointer-events-none');
+      card.classList.remove('scale-95');
+      card.classList.add('scale-100');
+
+      playSoftSparkle();
+      
+      const voucherEl = document.getElementById('modalVoucherStamp');
+      voucherEl.textContent = data.voucher || '🎟️ Valid Across All Miles';
+
+      if (data.url && data.url.trim() !== '') {
+        voucherEl.href = data.url.trim();
+        voucherEl.classList.remove('pointer-events-none', 'opacity-90');
+        voucherEl.classList.add('hover:bg-rose-100', 'hover:border-rose-400', 'cursor-pointer', 'underline', 'underline-offset-2');
+      } else {
+        voucherEl.removeAttribute('href');
+        voucherEl.classList.add('pointer-events-none');
+        voucherEl.classList.remove('hover:bg-rose-100', 'hover:border-rose-400', 'cursor-pointer', 'underline', 'underline-offset-2');
+      }
+    }
+
+    function closeSurpriseModal() {
+      const modal = document.getElementById('surpriseModal');
+      const card = document.getElementById('surpriseCard');
+      modal.classList.add('opacity-0', 'pointer-events-none');
+      card.classList.add('scale-95');
+      card.classList.remove('scale-100');
+    }
+
+    function openStrictLockModal() {
+      const modal = document.getElementById('strictLockModal');
+      modal.classList.remove('opacity-0', 'pointer-events-none');
+    }
+
+    function closeStrictLockModal() {
+      const modal = document.getElementById('strictLockModal');
+      modal.classList.add('opacity-0', 'pointer-events-none');
+    }
+
+    // ==========================================
+    // AUDIO SYNTHESIZER (Web Audio API)
+    // No external audio files needed
+    // ==========================================
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playHolidayChime() {
+      if (!audioEnabled) return;
       try {
-        await db.collection('posts').add({
-          text,
-          author: auth.currentUser.displayName || auth.currentUser.email,
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        message.value = '';
-      } catch (err) {
-        alert("❌ Hiba: " + err.message);
-      }
-    };
+        const ctx = getAudioContext();
+        // Musical notes: C5, E5, G5, C6 (Celesta bell chord)
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        const now = ctx.currentTime;
 
-    // Posztok valós idejű megjelenítése
-    db.collection('posts').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
-      postsDiv.innerHTML = '';
-      snapshot.forEach(doc => {
-        const d = doc.data();
-        const date = d.createdAt ? new Date(d.createdAt.seconds * 1000).toLocaleString() : '';
-        postsDiv.innerHTML += `
-          <div class="post">
-            <div class="meta">${d.author} – ${date}</div>
-            <div>${d.text}</div>
-          </div>`;
-      });
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 1.2);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 1.3);
+        });
+      } catch (e) {
+        console.error('Audio playback error', e);
+      }
+    }
+
+    function playSoftSparkle() {
+      if (!audioEnabled) return;
+      try {
+        const ctx = getAudioContext();
+        const now = ctx.currentTime;
+        const freqs = [880, 1174.66, 1318.51];
+        freqs.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.05);
+          gain.gain.setValueAtTime(0.05, now + i * 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.05 + 0.6);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.05);
+          osc.stop(now + i * 0.05 + 0.7);
+        });
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // CONFETTI / HEARTS BURST
+    // ==========================================
+    function triggerConfetti() {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 50,
+          spread: 60,
+          origin: { y: 0.65 },
+          colors: ['#f43f5e', '#fb7185', '#fbbf24', '#34d399', '#ffffff'],
+          shapes: ['circle']
+        });
+      }
+    }
+
+    // ==========================================
+    // FALLING SNOW CANVAS ENGINE
+    // ==========================================
+    const snowCanvas = document.getElementById('snowCanvas');
+    const sCtx = snowCanvas.getContext('2d');
+    let snowflakes = [];
+    let snowMode = 2; // 0 = off, 1 = gentle, 2 = flurry
+
+    function resizeSnow() {
+      snowCanvas.width = window.innerWidth;
+      snowCanvas.height = window.innerHeight;
+      initSnowflakes();
+    }
+
+    function initSnowflakes() {
+      snowflakes = [];
+      const count = snowMode === 0 ? 0 : (snowMode === 1 ? 55 : 120);
+      for (let i = 0; i < count; i++) {
+        snowflakes.push({
+          x: Math.random() * snowCanvas.width,
+          y: Math.random() * snowCanvas.height,
+          radius: Math.random() * 2.8 + 0.8,
+          density: Math.random() * 1,
+          speed: Math.random() * 0.8 + 0.4,
+          opacity: Math.random() * 0.6 + 0.3
+        });
+      }
+    }
+
+    function drawSnow() {
+      sCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      if (snowMode === 0) {
+        requestAnimationFrame(drawSnow);
+        return;
+      }
+
+      sCtx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      for (let i = 0; i < snowflakes.length; i++) {
+        const f = snowflakes[i];
+        sCtx.beginPath();
+        sCtx.arc(f.x, f.y, f.radius, 0, Math.PI * 2, true);
+        sCtx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+        sCtx.fill();
+
+        f.y += f.speed;
+        f.x += Math.sin(f.density) * 0.5;
+
+        // Reset if off-screen
+        if (f.y > snowCanvas.height) {
+          f.y = -5;
+          f.x = Math.random() * snowCanvas.width;
+        }
+      }
+      requestAnimationFrame(drawSnow);
+    }
+
+    // ==========================================
+    // TWINKLING FAIRY LIGHT GARLAND
+    // ==========================================
+    function createFairyLights() {
+      const container = document.getElementById('fairyLights');
+      container.innerHTML = '';
+      const colors = ['#f43f5e', '#fbbf24', '#34d399', '#38bdf8', '#f472b6', '#a78bfa'];
+      const count = Math.floor(window.innerWidth / 32);
+
+      for (let i = 0; i < count; i++) {
+        const bulb = document.createElement('div');
+        bulb.className = 'bulb';
+        const color = colors[i % colors.length];
+        bulb.style.left = `${i * 32 + 10}px`;
+        bulb.style.backgroundColor = color;
+        bulb.style.color = color;
+        bulb.style.animationDelay = `${(i % 5) * 0.3}s`;
+        bulb.style.animationDuration = `${1.2 + (i % 4) * 0.3}s`;
+        container.appendChild(bulb);
+      }
+    }
+
+    // Window setup
+    window.addEventListener('resize', () => {
+      resizeSnow();
+      createFairyLights();
     });
+
+    window.onload = function() {
+      initData();
+      resizeSnow();
+      drawSnow();
+      createFairyLights();
+    };
   </script>
+
 </body>
 </html>
